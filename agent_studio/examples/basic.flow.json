@@ -1,0 +1,55 @@
+{
+  "version": "1.0",
+  "name": "基础问答 + 翻译（两级链）",
+  "nodes": [
+    {
+      "id": "input_1",
+      "type": "input",
+      "position": { "x": 0, "y": 120 },
+      "data": {
+        "params": {
+          "question": "什么是机器学习？"
+        }
+      }
+    },
+    {
+      "id": "llm_1",
+      "type": "llm",
+      "position": { "x": 340, "y": 60 },
+      "data": {
+        "name": "answer",
+        "provider": "openai",
+        "model": "gpt-4o-mini",
+        "temperature": 0,
+        "system_prompt": "你是一个乐于助人的助手。",
+        "text_prompt": "请用三句话简要回答：{question}",
+        "output_parser": "str"
+      }
+    },
+    {
+      "id": "llm_2",
+      "type": "llm",
+      "position": { "x": 720, "y": 60 },
+      "data": {
+        "name": "translation",
+        "provider": "openai",
+        "model": "gpt-4o-mini",
+        "temperature": 0,
+        "system_prompt": "",
+        "text_prompt": "把以下内容翻译成英文，只输出译文：\n{answer}",
+        "output_parser": "str"
+      }
+    },
+    {
+      "id": "output_1",
+      "type": "output",
+      "position": { "x": 1100, "y": 60 },
+      "data": {}
+    }
+  ],
+  "edges": [
+    { "id": "e1", "source": "input_1", "target": "llm_1" },
+    { "id": "e2", "source": "llm_1", "target": "llm_2" },
+    { "id": "e3", "source": "llm_2", "target": "output_1" }
+  ]
+}

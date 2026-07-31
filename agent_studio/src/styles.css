@@ -1,0 +1,196 @@
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  font-family: -apple-system, 'PingFang SC', 'Segoe UI', sans-serif;
+  font-size: 13px;
+}
+
+.app {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.canvas-wrap {
+  flex: 1;
+}
+
+/* ---------- 工具栏 ---------- */
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  background: #1e293b;
+  color: #e2e8f0;
+}
+
+.toolbar .brand {
+  font-weight: 600;
+  margin-right: 8px;
+}
+
+.toolbar button {
+  background: #334155;
+  color: #e2e8f0;
+  border: 1px solid #475569;
+  border-radius: 6px;
+  padding: 5px 10px;
+  cursor: pointer;
+  font-size: 12px;
+}
+
+.toolbar button:hover {
+  background: #475569;
+}
+
+.toolbar button.primary {
+  background: #2563eb;
+  border-color: #2563eb;
+}
+
+.toolbar button.primary:hover {
+  background: #1d4ed8;
+}
+
+.toolbar button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.toolbar .spacer {
+  flex: 1;
+}
+
+.toolbar .status {
+  color: #94a3b8;
+  font-size: 12px;
+  max-width: 40%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---------- 节点 ---------- */
+
+.node {
+  background: #fff;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  width: 260px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+  font-size: 12px;
+}
+
+.node-header {
+  padding: 6px 10px;
+  font-weight: 600;
+  border-bottom: 1px solid #e2e8f0;
+  background: #f1f5f9;
+  border-radius: 8px 8px 0 0;
+}
+
+.llm-node .node-header {
+  background: #eff6ff;
+  color: #1d4ed8;
+}
+
+.input-node .node-header {
+  background: #f0fdf4;
+  color: #15803d;
+}
+
+.output-node .node-header {
+  background: #faf5ff;
+  color: #7e22ce;
+}
+
+.node-body {
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.node-body label {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  color: #64748b;
+  font-size: 11px;
+}
+
+.node-body .row {
+  display: flex;
+  gap: 6px;
+}
+
+.node-body .row label {
+  flex: 1;
+}
+
+.node-body input,
+.node-body select,
+.node-body textarea {
+  border: 1px solid #cbd5e1;
+  border-radius: 4px;
+  padding: 4px 6px;
+  font-size: 12px;
+  font-family: inherit;
+  width: 100%;
+}
+
+.node-body textarea {
+  resize: vertical;
+}
+
+.node-body input.invalid,
+.node-body textarea.invalid {
+  border-color: #dc2626;
+}
+
+.test-btn {
+  background: #2563eb;
+  color: #fff;
+  border: none;
+  border-radius: 4px;
+  padding: 5px;
+  cursor: pointer;
+  font-size: 12px;
+}
+
+.test-btn:hover {
+  background: #1d4ed8;
+}
+
+.node-output {
+  margin: 0;
+  max-height: 160px;
+  overflow: auto;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 4px;
+  padding: 6px;
+  font-size: 11px;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.output-node .node-output {
+  min-height: 40px;
+}
+
+.json-error {
+  color: #dc2626;
+  font-size: 11px;
+}
