@@ -292,6 +292,32 @@ class Agents:
         return {f"img{i+1}": img for i, img in enumerate(img_list)}
     
     @staticmethod
+    def _escape_non_template_braces(template: str) -> str:
+        """
+        Escape braces that are not valid LangChain/f-string template variables.
+
+        Keeps {valid_identifier} as substitutable variables. Literal braces such as
+        JSON objects {"a": 1} or already-escaped {{ / }} are preserved as text
+        after LangChain template rendering.
+        """
+        if not template or '{' not in template:
+            return template
+
+        placeholders: List[str] = []
+
+        def _protect(match: re.Match) -> str:
+            placeholders.append(match.group(0))
+            return f'\x00PH{len(placeholders) - 1}\x00'
+
+        protected = re.sub(r'\{\{|\}\}', _protect, template)
+        protected = re.sub(r'\{[a-zA-Z_][a-zA-Z0-9_]*\}', _protect, protected)
+        protected = protected.replace('{', '{{').replace('}', '}}')
+
+        for i, original in enumerate(placeholders):
+            protected = protected.replace(f'\x00PH{i}\x00', original)
+        return protected
+
+    @staticmethod
     def _system_prompts(system_prompt_template: str = 'system prompt template') -> SystemMessagePromptTemplate:
         """
         Create a system prompt template for AI agent behavior configuration.
@@ -299,6 +325,7 @@ class Agents:
         Args:
             system_prompt_template: The system prompt string that defines AI behavior.
                                    Use {parameter} for variable substitution.
+                                   Literal braces (e.g. JSON) are auto-escaped.
                                    
         Returns:
             SystemMessagePromptTemplate: A LangChain system prompt template object.
@@ -307,9 +334,8 @@ class Agents:
             System prompts define the AI's role, behavior, and constraints.
             They are processed before user messages in the conversation.
         """
-        system_prompts = SystemMessagePromptTemplate.from_template(
-            system_prompt_template
-        )
+        prepared = Agents._escape_non_template_braces(system_prompt_template)
+        system_prompts = SystemMessagePromptTemplate.from_template(prepared)
         return system_prompts
     
     @staticmethod
@@ -328,10 +354,17 @@ class Agents:
             >>> params = Agents.extract_prompts_parameters(template)
             >>> print(params)  # ['name', 'age']
         """
-        # use regex to extract the parameters
-        parameters = re.findall(r'{(.*?)}', prompt_template)
-        # remove duplicates
-        unique_parameters = list(set(parameters))
+        if not prompt_template:
+            return []
+
+        cleaned = prompt_template.replace('{{', '').replace('}}', '')
+        parameters = re.findall(r'\{([a-zA-Z_][a-zA-Z0-9_]*)\}', cleaned)
+        unique_parameters: List[str] = []
+        seen = set()
+        for name in parameters:
+            if name not in seen:
+                seen.add(name)
+                unique_parameters.append(name)
         return unique_parameters
     
     @staticmethod
@@ -375,9 +408,9 @@ class Agents:
                         for image in image_list
                     ]
                 else:
-                    # Use placeholders (img1, img2, ...)
+                    # LangChain placeholders {img1}, {img2}, ... filled at invoke time
                     image_prompts = [
-                        Agents._image_prompts_base64_multi(f"img{i+1}", 'high')
+                        Agents._image_prompts_base64_multi(f"{{img{i+1}}}", 'high')
                         for i in range(len(image_list))
                     ]
             else:  # single-image scenario
@@ -407,18 +440,27 @@ class Agents:
         Args:
             text_prompt_template: The main text prompt template string.
             fill_img: Whether to fill image data immediately (True) or use placeholders (False).
-            image_list: List of base64-encoded images or placeholders.
+            image_list: List of base64-encoded images (fill_img=True), or a list whose
+                        length defines how many {imgN} placeholders to create (fill_img=False).
             detail_parameter: Image detail level ('high', 'low', 'auto').
             
         Returns:
             ChatPromptTemplate: A prompt template configured for multiple image inputs.
             
         Example:
+            >>> # Create-time fill
             >>> template = Agents.multi_image_templates(
             ...     text_prompt_template="Compare these images: {comparison_task}",
             ...     image_list=["base64_img1", "base64_img2"],
             ...     fill_img=True
             ... )
+            >>> # Invoke-time fill (use with list_to_img_dict)
+            >>> template = Agents.multi_image_templates(
+            ...     text_prompt_template="Compare these images: {comparison_task}",
+            ...     image_list=[None, None],  # length=2 → {img1}, {img2}
+            ...     fill_img=False
+            ... )
+            >>> template.invoke({"comparison_task": "...", **Agents.list_to_img_dict(b64_list)})
         """
         if image_list is None:
             image_list = []
@@ -433,9 +475,9 @@ class Agents:
                 for image in image_list
             ]
         else:
-            # Create placeholder templates (img1, img2, ...)
+            # LangChain placeholders {img1}, {img2}, ... filled at invoke time
             image_prompts = [
-                Agents._image_prompts_base64_multi(f"img{i+1}", detail_parameter)
+                Agents._image_prompts_base64_multi(f"{{img{i+1}}}", detail_parameter)
                 for i in range(len(image_list))
             ]
 
@@ -558,6 +600,47 @@ class Agents:
         await asyncio.sleep(seconds)
         
     @staticmethod
+    def _chunk_to_text(chunk: Any) -> Optional[str]:
+        """
+        Normalize a streaming chunk into plain text.
+
+        Supports:
+        - str chunks from StrOutputParser
+        - message chunks with .content as str or multimodal list
+        """
+        if chunk is None:
+            return None
+
+        if isinstance(chunk, str):
+            return chunk
+
+        content = getattr(chunk, 'content', None)
+        if content is None:
+            return None
+
+        if isinstance(content, str):
+            return content
+
+        if isinstance(content, list):
+            parts: List[str] = []
+            for block in content:
+                if isinstance(block, str):
+                    parts.append(block)
+                elif isinstance(block, dict):
+                    text = block.get('text')
+                    if text is None:
+                        text = block.get('content')
+                    if isinstance(text, str):
+                        parts.append(text)
+                else:
+                    text = getattr(block, 'text', None)
+                    if isinstance(text, str):
+                        parts.append(text)
+            return ''.join(parts) if parts else None
+
+        return str(content)
+
+    @staticmethod
     def chain_stream_generator(chain: Any, dic: Dict[str, Any] = None) -> Generator[str, None, None]:
         """
         Generate streaming responses from a chain, yielding chunks as they arrive.
@@ -579,7 +662,9 @@ class Agents:
             dic = {}
             
         for chunk in chain.stream(dic):
-            yield chunk.content
+            text = Agents._chunk_to_text(chunk)
+            if text:
+                yield text
 
 
     @staticmethod
