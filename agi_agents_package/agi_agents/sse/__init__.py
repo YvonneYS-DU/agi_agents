@@ -18,6 +18,7 @@ Wire protocol parsing adapted from mpetazzoni/sseclient-py (Apache 2.0).
 from .transport import SSEEvent, SSETransport  # noqa: F401
 
 from .middleware import (  # noqa: F401
+    AudioMiddleware,
     LifecyclePhase,
     MiddlewareContext,
     StreamMiddleware,
@@ -33,6 +34,7 @@ __all__ = [
     "StreamMiddleware",
     "ToolMiddleware",
     "ThinkMiddleware",
+    "AudioMiddleware",
     "LifecyclePhase",
     "MiddlewareContext",
     "StreamPipeline",

@@ -313,3 +313,57 @@ class ThinkMiddleware(StreamMiddleware):
     def on_error(self, ctx):
         # thinking errors are typically not shown to the user
         pass
+
+
+# -- AudioMiddleware ----------------------------------------------------------
+
+
+class AudioMiddleware(StreamMiddleware):
+    """
+    Voice / TTS streaming middleware.
+
+    Emits base64 audio chunks (or data-URL strings) produced by Audio.stream_text_to_speech
+    or any iterator of audio payloads already encoded as text.
+
+    Example stream:
+        event: audio_start     data: 🔊 ${voice}
+        event: audio           data: //base64...
+        event: audio           data: //base64...
+        event: audio_end       data: ✅ ${voice}
+        event: audio           data: __END__
+    """
+
+    name = "audio"
+    start_marker = "🔊 ${voice}"
+    end_marker = "✅ ${voice}"
+    error_marker = "❌ audio: ${error}"
+    display = True
+
+    def __init__(
+        self,
+        transform: Callable[[str], str] | None = None,
+        **marker_overrides: str,
+    ):
+        """
+        Args:
+            transform: Pre-process hook for chunk data (base64 strings).
+            **marker_overrides: Override marker templates.
+        """
+        super().__init__(transform=transform, **marker_overrides)
+
+    def on_start(self, ctx):
+        yield self._marker_event(ctx)
+
+    def on_chunk(self, ctx):
+        output = self._process_chunk(ctx.meta.get("output", ""))
+        if output:
+            yield SSEEvent(event=self.name, data=output)
+
+    def on_end(self, ctx):
+        if self.end_marker:
+            yield self._marker_event(ctx)
+        yield SSEEvent(event=self.name, data="__END__")
+
+    def on_error(self, ctx):
+        if self.error_marker:
+            yield self._marker_event(ctx)

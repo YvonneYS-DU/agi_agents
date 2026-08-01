@@ -9,6 +9,7 @@ Provides factory methods for common scenarios:
 - StreamProfile.chat()     — AI main conversation
 - StreamProfile.tool()     — single tool/subagent call
 - StreamProfile.subagent() — subagent with reasoning + tools
+- StreamProfile.voice()    — TTS / audio chunk streaming
 
 All names (model, tool_name, agent, etc.) are injected at .wrap() call time,
 not hardcoded in the profile.
@@ -20,7 +21,14 @@ from typing import Callable, Iterator
 
 import logging
 
-from .middleware import LifecyclePhase, MiddlewareContext, StreamMiddleware, ThinkMiddleware, ToolMiddleware
+from .middleware import (
+    AudioMiddleware,
+    LifecyclePhase,
+    MiddlewareContext,
+    StreamMiddleware,
+    ThinkMiddleware,
+    ToolMiddleware,
+)
 from .transport import SSEEvent, SSETransport
 
 logger = logging.getLogger(__name__)
@@ -132,6 +140,26 @@ class StreamProfile:
         )
         tool = ToolMiddleware(transform=transform, **marker_overrides)
         return cls(name="subagent", middlewares=[think, tool])
+
+    @classmethod
+    def voice(
+        cls,
+        transform: Callable[[str], str] | None = None,
+        **marker_overrides: str,
+    ) -> "StreamProfile":
+        """
+        Pre-built profile for TTS / audio chunk streaming.
+
+        Default markers: 🔊 $voice → (base64 audio chunks) → ✅ $voice
+
+        The generator should yield base64-encoded audio strings (not raw bytes).
+        Use ``Audio.stream_text_to_speech`` + base64 encode, or ``Audio.iter_sse_audio``.
+
+        Usage:
+            StreamProfile.voice().wrap(b64_audio_gen, voice="alloy", format="mp3")
+        """
+        audio = AudioMiddleware(transform=transform, **marker_overrides)
+        return cls(name="voice", middlewares=[audio])
 
     # -- Core: wrap ------------------------------------------------------------
 
