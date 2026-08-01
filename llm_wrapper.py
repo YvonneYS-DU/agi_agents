@@ -666,6 +666,369 @@ class Agents:
             if text:
                 yield text
 
+    # ------------------------------------------------------------------
+    # Voice / STT / TTS (AI input & API helpers on Agents)
+    # ------------------------------------------------------------------
+
+    @staticmethod
+    def speech_to_text(
+        audio: Any,
+        *,
+        model: str = "whisper-1",
+        language: Optional[str] = None,
+        prompt: Optional[str] = None,
+        temperature: float = 0.0,
+        response_format: str = "text",
+        filename: Optional[str] = None,
+        api_key: Optional[str] = None,
+        base_url: Optional[str] = None,
+        client: Optional[Any] = None,
+        **client_kwargs: Any,
+    ) -> Union[str, Dict[str, Any]]:
+        """
+        Convert speech audio to text (STT).
+
+        Accepts file path, bytes, base64 string, Path, or BytesIO.
+
+        Example:
+            >>> text = Agents.speech_to_text("ask.wav", language="zh")
+            >>> chain = Agents.chain_create(llm, "Answer: {question}")
+            >>> Agents.chain_batch_generator(chain, {"question": text})
+        """
+        try:
+            from agi_agents.audio import Audio
+        except ImportError:
+            from agi_agents_package.agi_agents.audio import Audio  # type: ignore
+
+        return Audio.speech_to_text(
+            audio,
+            model=model,
+            language=language,
+            prompt=prompt,
+            temperature=temperature,
+            response_format=response_format,
+            filename=filename,
+            api_key=api_key,
+            base_url=base_url,
+            client=client,
+            **client_kwargs,
+        )
+
+    @staticmethod
+    def text_to_speech(
+        text: str,
+        *,
+        model: str = "gpt-4o-mini-tts",
+        voice: str = "alloy",
+        response_format: str = "mp3",
+        speed: float = 1.0,
+        instructions: Optional[str] = None,
+        output_path: Optional[str] = None,
+        api_key: Optional[str] = None,
+        base_url: Optional[str] = None,
+        client: Optional[Any] = None,
+        **client_kwargs: Any,
+    ) -> bytes:
+        """
+        Convert text to speech audio bytes (TTS).
+
+        Example:
+            >>> reply = Agents.chain_batch_generator(chain, {"question": "你好"})
+            >>> audio = Agents.text_to_speech(reply, voice="alloy")
+            >>> open("out.mp3", "wb").write(audio)
+        """
+        try:
+            from agi_agents.audio import Audio
+        except ImportError:
+            from agi_agents_package.agi_agents.audio import Audio  # type: ignore
+
+        return Audio.text_to_speech(
+            text,
+            model=model,
+            voice=voice,
+            response_format=response_format,
+            speed=speed,
+            instructions=instructions,
+            output_path=output_path,
+            api_key=api_key,
+            base_url=base_url,
+            client=client,
+            **client_kwargs,
+        )
+
+    @staticmethod
+    def text_to_speech_base64(
+        text: str,
+        *,
+        model: str = "gpt-4o-mini-tts",
+        voice: str = "alloy",
+        response_format: str = "mp3",
+        speed: float = 1.0,
+        instructions: Optional[str] = None,
+        data_url: bool = False,
+        api_key: Optional[str] = None,
+        base_url: Optional[str] = None,
+        client: Optional[Any] = None,
+        **client_kwargs: Any,
+    ) -> str:
+        """Convert text to speech and return base64 (or data URL)."""
+        try:
+            from agi_agents.audio import Audio
+        except ImportError:
+            from agi_agents_package.agi_agents.audio import Audio  # type: ignore
+
+        return Audio.text_to_speech_base64(
+            text,
+            model=model,
+            voice=voice,
+            response_format=response_format,
+            speed=speed,
+            instructions=instructions,
+            data_url=data_url,
+            api_key=api_key,
+            base_url=base_url,
+            client=client,
+            **client_kwargs,
+        )
+
+    @staticmethod
+    def prepare_voice_input(
+        audio: Any,
+        dic: Optional[Dict[str, Any]] = None,
+        *,
+        param_name: str = "question",
+        model: str = "whisper-1",
+        language: Optional[str] = None,
+        prompt: Optional[str] = None,
+        filename: Optional[str] = None,
+        api_key: Optional[str] = None,
+        base_url: Optional[str] = None,
+        client: Optional[Any] = None,
+        **client_kwargs: Any,
+    ) -> Dict[str, Any]:
+        """
+        STT preprocess for AI chain input: audio → text → invoke dict.
+
+        Example:
+            >>> invoke_dic = Agents.prepare_voice_input("ask.wav", param_name="question")
+            >>> Agents.chain_batch_generator(chain, invoke_dic)
+        """
+        try:
+            from agi_agents.audio import Audio
+        except ImportError:
+            from agi_agents_package.agi_agents.audio import Audio  # type: ignore
+
+        payload = dict(dic or {})
+        stt = Audio.as_text_input(
+            audio,
+            param_name=param_name,
+            extra=None,
+            model=model,
+            language=language,
+            prompt=prompt,
+            filename=filename,
+            api_key=api_key,
+            base_url=base_url,
+            client=client,
+            **client_kwargs,
+        )
+        payload.update(stt)
+        return payload
+
+    @staticmethod
+    def chain_batch_generator_with_voice_input(
+        chain: Any,
+        audio: Any,
+        dic: Optional[Dict[str, Any]] = None,
+        *,
+        param_name: str = "question",
+        max_retries: int = 2,
+        stt_model: str = "whisper-1",
+        language: Optional[str] = None,
+        prompt: Optional[str] = None,
+        filename: Optional[str] = None,
+        api_key: Optional[str] = None,
+        base_url: Optional[str] = None,
+        client: Optional[Any] = None,
+        **client_kwargs: Any,
+    ) -> Any:
+        """Run a chain with voice as AI input (STT → chain.invoke)."""
+        invoke_dic = Agents.prepare_voice_input(
+            audio,
+            dic=dic,
+            param_name=param_name,
+            model=stt_model,
+            language=language,
+            prompt=prompt,
+            filename=filename,
+            api_key=api_key,
+            base_url=base_url,
+            client=client,
+            **client_kwargs,
+        )
+        return Agents.chain_batch_generator(chain, invoke_dic, max_retries=max_retries)
+
+    @staticmethod
+    def chain_stream_generator_with_voice_input(
+        chain: Any,
+        audio: Any,
+        dic: Optional[Dict[str, Any]] = None,
+        *,
+        param_name: str = "question",
+        stt_model: str = "whisper-1",
+        language: Optional[str] = None,
+        prompt: Optional[str] = None,
+        filename: Optional[str] = None,
+        api_key: Optional[str] = None,
+        base_url: Optional[str] = None,
+        client: Optional[Any] = None,
+        **client_kwargs: Any,
+    ) -> Generator[str, None, None]:
+        """Stream a chain with voice as AI input (STT → chain.stream)."""
+        invoke_dic = Agents.prepare_voice_input(
+            audio,
+            dic=dic,
+            param_name=param_name,
+            model=stt_model,
+            language=language,
+            prompt=prompt,
+            filename=filename,
+            api_key=api_key,
+            base_url=base_url,
+            client=client,
+            **client_kwargs,
+        )
+        yield from Agents.chain_stream_generator(chain, invoke_dic)
+
+    @staticmethod
+    def chain_batch_generator_to_speech(
+        chain: Any,
+        dic: Optional[Dict[str, Any]] = None,
+        *,
+        max_retries: int = 2,
+        tts_model: str = "gpt-4o-mini-tts",
+        voice: str = "alloy",
+        response_format: str = "mp3",
+        speed: float = 1.0,
+        instructions: Optional[str] = None,
+        output_path: Optional[str] = None,
+        return_text: bool = False,
+        api_key: Optional[str] = None,
+        base_url: Optional[str] = None,
+        client: Optional[Any] = None,
+        **client_kwargs: Any,
+    ) -> Union[bytes, Dict[str, Any]]:
+        """Run a chain and convert the reply to speech (chain → TTS)."""
+        reply = Agents.chain_batch_generator(chain, dic or {}, max_retries=max_retries)
+        reply_text = reply if isinstance(reply, str) else str(reply)
+        audio_bytes = Agents.text_to_speech(
+            reply_text,
+            model=tts_model,
+            voice=voice,
+            response_format=response_format,
+            speed=speed,
+            instructions=instructions,
+            output_path=output_path,
+            api_key=api_key,
+            base_url=base_url,
+            client=client,
+            **client_kwargs,
+        )
+        if return_text:
+            return {"text": reply_text, "audio": audio_bytes}
+        return audio_bytes
+
+    @staticmethod
+    def chain_stream_generator_to_speech(
+        chain: Any,
+        dic: Optional[Dict[str, Any]] = None,
+        *,
+        tts_model: str = "gpt-4o-mini-tts",
+        voice: str = "alloy",
+        response_format: str = "mp3",
+        speed: float = 1.0,
+        instructions: Optional[str] = None,
+        sentence_buffer: bool = True,
+        min_chars: int = 40,
+        api_key: Optional[str] = None,
+        base_url: Optional[str] = None,
+        client: Optional[Any] = None,
+        **client_kwargs: Any,
+    ) -> Generator[bytes, None, None]:
+        """Stream chain text chunks and synthesize speech incrementally."""
+        try:
+            from agi_agents.audio import Audio
+        except ImportError:
+            from agi_agents_package.agi_agents.audio import Audio  # type: ignore
+
+        text_stream = Agents.chain_stream_generator(chain, dic or {})
+        yield from Audio.stream_text_to_speech(
+            text_stream,
+            model=tts_model,
+            voice=voice,
+            response_format=response_format,
+            speed=speed,
+            instructions=instructions,
+            sentence_buffer=sentence_buffer,
+            min_chars=min_chars,
+            api_key=api_key,
+            base_url=base_url,
+            client=client,
+            **client_kwargs,
+        )
+
+    @staticmethod
+    def voice_chain(
+        chain: Any,
+        audio: Any,
+        dic: Optional[Dict[str, Any]] = None,
+        *,
+        param_name: str = "question",
+        max_retries: int = 2,
+        stt_model: str = "whisper-1",
+        tts_model: str = "gpt-4o-mini-tts",
+        voice: str = "alloy",
+        response_format: str = "mp3",
+        language: Optional[str] = None,
+        tts_instructions: Optional[str] = None,
+        return_text: bool = False,
+        api_key: Optional[str] = None,
+        base_url: Optional[str] = None,
+        client: Optional[Any] = None,
+        **client_kwargs: Any,
+    ) -> Union[bytes, Dict[str, Any]]:
+        """End-to-end voice API call: STT → chain → TTS."""
+        invoke_dic = Agents.prepare_voice_input(
+            audio,
+            dic=dic,
+            param_name=param_name,
+            model=stt_model,
+            language=language,
+            api_key=api_key,
+            base_url=base_url,
+            client=client,
+            **client_kwargs,
+        )
+        reply = Agents.chain_batch_generator(chain, invoke_dic, max_retries=max_retries)
+        reply_text = reply if isinstance(reply, str) else str(reply)
+        audio_bytes = Agents.text_to_speech(
+            reply_text,
+            model=tts_model,
+            voice=voice,
+            response_format=response_format,
+            instructions=tts_instructions,
+            api_key=api_key,
+            base_url=base_url,
+            client=client,
+            **client_kwargs,
+        )
+        if return_text:
+            return {
+                "text": reply_text,
+                "input_text": invoke_dic.get(param_name),
+                "audio": audio_bytes,
+            }
+        return audio_bytes
 
     @staticmethod
     def chain_batch_generator(chain: Any, dic: Dict[str, Any] = None, max_retries: int = 2) -> Any:

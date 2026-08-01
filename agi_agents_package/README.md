@@ -83,6 +83,45 @@ Document processing utilities:
 - `convert_pdf_to_images()`: Convert PDFs to images
 - `pdf_to_base64_images()`: Convert PDFs to base64 for LLM processing
 
+### Audio
+Voice utilities (also exposed on `Agents`):
+- `speech_to_text()` / `Agents.speech_to_text()`: Whisper STT
+- `text_to_speech()` / `Agents.text_to_speech()`: OpenAI TTS
+- `Agents.prepare_voice_input()`: audio → chain invoke dict
+- `Agents.chain_batch_generator_with_voice_input()`: STT → chain
+- `Agents.chain_batch_generator_to_speech()`: chain → TTS
+- `Agents.voice_chain()`: STT → chain → TTS end-to-end
+
+## Voice Example
+
+```python
+from agi_agents import Agents, Audio
+from langchain_openai import ChatOpenAI
+
+llm = ChatOpenAI(model_name="gpt-4o-mini")
+chain = Agents.chain_create(
+    model=llm,
+    text_prompt_template="Answer briefly: {question}",
+)
+
+# 1) Voice as AI input
+reply = Agents.chain_batch_generator_with_voice_input(
+    chain, "question.wav", param_name="question", language="zh"
+)
+
+# 2) Text reply as speech
+audio_bytes = Agents.text_to_speech(reply, voice="alloy")
+
+# 3) One-shot voice API call
+result = Agents.voice_chain(chain, "question.wav", return_text=True)
+print(result["text"])
+open("answer.mp3", "wb").write(result["audio"])
+
+# 4) Low-level Audio helpers
+text = Audio.speech_to_text("question.wav")
+tts = Audio.text_to_speech("你好")
+```
+
 ## Requirements
 
 - Python 3.8+
