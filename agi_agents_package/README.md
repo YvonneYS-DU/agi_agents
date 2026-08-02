@@ -6,8 +6,9 @@ A streamlined interface for LangChain AI agent creation with multi-modal support
 
 - **Simple API**: Easy-to-use interface for creating AI agents
 - **Multi-modal Support**: Handle both text and image inputs seamlessly
+- **SSE Streaming**: Built-in Server-Sent Events transport with middleware profiles (chat/tool/subagent)
 - **LangChain Integration**: Built on top of the powerful LangChain framework
-- **Flexible Models**: Support for OpenAI, Anthropic, and other LLM providers
+- **Flexible Models**: Support for OpenAI, Anthropic, Google GenAI, and other LLM providers
 - **Document Processing**: PDF and image processing capabilities
 - **Context Management**: Advanced context engineering utilities
 - **Async Support**: Both synchronous and asynchronous execution
@@ -63,6 +64,22 @@ response = Agents.chain_batch_generator(
 )
 ```
 
+## SSE Streaming
+
+```python
+from agi_agents.sse import StreamProfile
+
+def my_agent():
+    yield "thinking..."
+    yield "final answer"
+
+for chunk in StreamProfile.chat().wrap(my_agent(), model="gpt-4o-mini"):
+    # chunk is SSE-encoded bytes ready for text/event-stream responses
+    ...
+```
+
+Built-in profiles: `StreamProfile.chat()`, `StreamProfile.tool()`, `StreamProfile.subagent()`.
+
 ## Main Classes
 
 ### Agents
@@ -83,12 +100,17 @@ Document processing utilities:
 - `convert_pdf_to_images()`: Convert PDFs to images
 - `pdf_to_base64_images()`: Convert PDFs to base64 for LLM processing
 
+### SSE (`agi_agents.sse`)
+Server-Sent Events streaming transport:
+- `StreamProfile`: Declarative profiles for chat / tool / subagent streams
+- `StreamPipeline` / `StreamMiddleware`: Middleware pipeline (think, tool, audio)
+- `SSETransport` / `SSEEvent`: Wire protocol encode/decode
+
 ## Requirements
 
-- Python 3.8+
-- langchain-openai
-- langchain-anthropic  
-- langchain-core
+- Python 3.10+
+- langchain / langchain-core 1.0+
+- langchain-openai / langchain-anthropic / langchain-google-genai
 - PyMuPDF
 - Pillow
 - pillow-heif
