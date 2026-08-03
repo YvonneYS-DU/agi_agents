@@ -32,13 +32,13 @@ setup(
     ],
     python_requires=">=3.10",
     install_requires=[
-        # LangChain ecosystem - upgraded to 1.0+
-        "langchain>=1.0.0",
-        "langchain-core>=1.0.0",
-        "langchain-openai>=1.0.0",
-        "langchain-anthropic>=1.0.0",
-        "langchain-google-genai>=4.0.0",
-        "langchain-text-splitters>=1.0.0",
+        # LangChain ecosystem - latest stable
+        "langchain>=1.3.14",
+        "langchain-core>=1.5.3",
+        "langchain-openai>=1.4.1",
+        "langchain-anthropic>=1.5.3",
+        "langchain-google-genai>=4.3.2",
+        "langchain-text-splitters>=1.1.2",
 
         # AI API clients
         "openai>=1.76.0",
